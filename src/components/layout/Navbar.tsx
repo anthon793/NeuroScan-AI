@@ -1,13 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HiOutlineBell, HiOutlineArrowRightOnRectangle, HiOutlineMagnifyingGlass, HiOutlineUser, HiOutlineChevronDown } from 'react-icons/hi2';
+import { HiOutlineBell, HiOutlineArrowRightOnRectangle, HiOutlineMagnifyingGlass, HiOutlineUser, HiOutlineChevronDown, HiBars3 } from 'react-icons/hi2';
 import { useAuth } from '../../context/AuthContext';
 import { mockNotifications } from '../../data/mockData';
 import { notificationService } from '../../api';
 import type { Notification } from '../../types';
 import RoleBadge from '../auth/RoleBadge';
 
-const Navbar: React.FC = () => {
+interface NavbarProps {
+  onMenuToggle?: () => void;
+  isMobile?: boolean;
+}
+
+const Navbar: React.FC<NavbarProps> = ({ onMenuToggle, isMobile = false }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
@@ -56,10 +61,21 @@ const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 sticky top-0 z-20">
-      {/* Search */}
-      <div className="flex items-center gap-3 flex-1 max-w-md">
-        <div className="relative w-full">
+    <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/95 backdrop-blur">
+      <div className="flex min-h-16 items-center justify-between gap-3 px-3 sm:px-4 lg:px-6">
+        {/* Search */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+        {isMobile && (
+          <button
+            type="button"
+            onClick={onMenuToggle}
+            className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-gray-200 text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 lg:hidden"
+            aria-label="Open navigation menu"
+          >
+            <HiBars3 className="h-5 w-5" />
+          </button>
+        )}
+        <div className="relative hidden w-full max-w-md sm:block">
           <HiOutlineMagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
@@ -67,10 +83,10 @@ const Navbar: React.FC = () => {
             className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all"
           />
         </div>
-      </div>
+        </div>
 
-      {/* Right side */}
-      <div className="flex items-center gap-3">
+        {/* Right side */}
+        <div className="flex flex-shrink-0 items-center gap-1 sm:gap-3">
         {/* Notifications */}
         <div ref={notifRef} className="relative">
           <button
@@ -89,7 +105,7 @@ const Navbar: React.FC = () => {
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-gray-200 shadow-modal animate-slide-up">
+            <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-1rem))] sm:w-80 bg-white rounded-xl border border-gray-200 shadow-modal animate-slide-up">
               <div className="px-4 py-3 border-b border-gray-100">
                 <h3 className="font-semibold text-gray-900 text-sm">Notifications</h3>
               </div>
@@ -129,7 +145,7 @@ const Navbar: React.FC = () => {
         </div>
 
         {/* Divider */}
-        <div className="w-px h-8 bg-gray-200" />
+        <div className="hidden h-8 w-px bg-gray-200 sm:block" />
 
         {/* Profile */}
         <div ref={profileRef} className="relative">
@@ -138,7 +154,7 @@ const Navbar: React.FC = () => {
               setShowProfile(!showProfile);
               setShowNotifications(false);
             }}
-            className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-gray-50 transition-colors"
+            className="flex items-center gap-2 px-1.5 py-1.5 sm:px-2 rounded-xl hover:bg-gray-50 transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center">
               <span className="text-xs font-bold text-white">{user.avatar}</span>
@@ -153,13 +169,19 @@ const Navbar: React.FC = () => {
           </button>
 
           {showProfile && (
-            <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl border border-gray-200 shadow-modal animate-slide-up">
+            <div className="absolute right-0 mt-2 w-[min(14rem,calc(100vw-1rem))] sm:w-56 bg-white rounded-xl border border-gray-200 shadow-modal animate-slide-up">
               <div className="px-4 py-3 border-b border-gray-100">
                 <p className="font-semibold text-gray-900 text-sm">{user.name}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{user.email}</p>
               </div>
               <div className="py-1">
-                <button className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                <button
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                  onClick={() => {
+                    setShowProfile(false);
+                    navigate('/dashboard/profile');
+                  }}
+                >
                   <HiOutlineUser className="w-4 h-4" />
                   Profile Settings
                 </button>
@@ -173,6 +195,7 @@ const Navbar: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
         </div>
       </div>
     </header>

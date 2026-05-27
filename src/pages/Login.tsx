@@ -217,7 +217,7 @@ const Login: React.FC = () => {
             </p>
             <div className="space-y-2">
               {[
-                { role: 'Super Admin', email: 'admin@neuroscan.ai', pass: 'admin123' },
+                { role: 'Super Admin', email: 'admin@neuroscan.ai', pass: 'admin123@@' },
                 { role: 'Radiologist', email: 'radiologist@neuroscan.ai', pass: 'radio123' },
                 { role: 'Researcher', email: 'researcher@neuroscan.ai', pass: 'research123' },
               ].map((cred, i) => (

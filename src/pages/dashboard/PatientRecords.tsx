@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   HiOutlineFolderOpen,
   HiOutlineFolder,
@@ -26,10 +27,13 @@ import {
   HiOutlineBarsArrowUp,
   HiOutlineUserGroup,
   HiOutlineArrowUpRight,
+  HiOutlineTrash,
 } from 'react-icons/hi2';
 import { LuBrain } from 'react-icons/lu';
-import { patientService } from '../../api';
+import { patientService, scanService } from '../../api';
+import type { ScanRecord } from '../../api/types';
 import Modal from '../../components/ui/Modal';
+import { showDeleteSuccessAlert } from '../../utils/alerts';
 
 // ─── Patient Type ────────────────────────────────────────
 interface Patient {
@@ -205,7 +209,7 @@ const patients: Patient[] = [
     allergies: ['Aspirin', 'Codeine'],
     chronicConditions: ['Atrial Fibrillation', 'Osteoarthritis'],
     medications: ['Warfarin 5mg', 'Acetaminophen 500mg PRN'],
-    primaryPhysician: 'Dr. Alexander Reid',
+    primaryPhysician: 'DR. Ameh',
     registrationDate: '2024-11-15',
     lastVisit: '2026-02-24',
     status: 'active',
@@ -295,7 +299,7 @@ const patients: Patient[] = [
     allergies: ['Shellfish'],
     chronicConditions: ['Epilepsy'],
     medications: ['Levetiracetam 500mg'],
-    primaryPhysician: 'Dr. Alexander Reid',
+    primaryPhysician: 'DR. Ameh',
     registrationDate: '2026-02-20',
     lastVisit: '2026-02-23',
     status: 'active',
@@ -309,14 +313,26 @@ const patients: Patient[] = [
 
 // ─── Component ───────────────────────────────────────────
 const PatientRecords: React.FC = () => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [activeTab, setActiveTab] = useState<'bio' | 'medical' | 'scans' | 'notes'>('bio');
   const [sortBy, setSortBy] = useState<'name' | 'date' | 'id'>('name');
-  const [patientData, setPatientData] = useState<Patient[]>(patients);
+  const [patientData, setPatientData] = useState<Patient[]>([]);
+  const [viewMode, setViewMode] = useState<'folders' | 'list'>('folders');
+  const [selectedPatientIds, setSelectedPatientIds] = useState<string[]>([]);
+  const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  const [totalMriScans, setTotalMriScans] = useState(0);
+  const [patientScansById, setPatientScansById] = useState<Record<string, ScanRecord[]>>({});
+  const [selectedPatientScanIds, setSelectedPatientScanIds] = useState<string[]>([]);
+  const [isLoadingPatientScans, setIsLoadingPatientScans] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isCreatingPatient, setIsCreatingPatient] = useState(false);
+  const [isDeletingPatient, setIsDeletingPatient] = useState(false);
+  const [patientToDelete, setPatientToDelete] = useState<Patient | null>(null);
+  const [scanDeleteTargets, setScanDeleteTargets] = useState<ScanRecord[]>([]);
+  const [isDeletingScans, setIsDeletingScans] = useState(false);
   const [addPatientError, setAddPatientError] = useState('');
   const [newPatientForm, setNewPatientForm] = useState({
     firstName: '',
@@ -343,21 +359,70 @@ const PatientRecords: React.FC = () => {
   });
 
   useEffect(() => {
-    patientService.list({ page: 1, pageSize: 100 }).then((data) => {
-      setPatientData(data.items.map((p) => ({
-        id: p.id, fileNo: p.fileNo, firstName: p.firstName,
-        lastName: p.lastName, dateOfBirth: p.dateOfBirth, age: p.age,
-        gender: p.gender, bloodType: p.bloodType, phone: p.phone,
-        email: p.email, address: p.address, city: p.city,
-        emergencyContact: p.emergencyContact, height: p.height, weight: p.weight,
-        bmi: p.bmi, allergies: p.allergies, chronicConditions: p.chronicConditions,
-        medications: p.medications, primaryPhysician: p.primaryPhysician,
-        registrationDate: p.registrationDate, lastVisit: p.lastVisit,
-        status: p.status, insuranceProvider: p.insuranceProvider,
-        insuranceId: p.insuranceId, mriScans: p.mriScans, diagnosis: p.diagnosis,
-        notes: p.notes,
-      })));
-    }).catch(() => { /* use inline mock fallback */ });
+    const loadPatients = async () => {
+      try {
+        const patientsResponse = await patientService.list({ page: 1, pageSize: 500 });
+        const scansByPatientResults = await Promise.allSettled(
+          patientsResponse.items.map(async (patient) => {
+            const scans = await patientService.getScans(patient.id);
+            return { patientId: patient.id, scans };
+          }),
+        );
+
+        const countsByPatientId: Record<string, number> = {};
+        const scansByPatientId: Record<string, ScanRecord[]> = {};
+        for (const result of scansByPatientResults) {
+          if (result.status !== 'fulfilled') continue;
+          const scans = [...result.value.scans].sort((a, b) => (
+            new Date(b.date).getTime() - new Date(a.date).getTime()
+          ));
+          scansByPatientId[result.value.patientId] = scans;
+          countsByPatientId[result.value.patientId] = scans.length;
+        }
+
+        setPatientScansById(scansByPatientId);
+        setTotalMriScans(Object.values(countsByPatientId).reduce((sum, count) => sum + count, 0));
+        setPatientData(
+          patientsResponse.items.map((p) => ({
+            id: p.id,
+            fileNo: p.fileNo,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            dateOfBirth: p.dateOfBirth,
+            age: p.age,
+            gender: p.gender,
+            bloodType: p.bloodType,
+            phone: p.phone,
+            email: p.email,
+            address: p.address,
+            city: p.city,
+            emergencyContact: p.emergencyContact,
+            height: p.height,
+            weight: p.weight,
+            bmi: p.bmi,
+            allergies: p.allergies,
+            chronicConditions: p.chronicConditions,
+            medications: p.medications,
+            primaryPhysician: p.primaryPhysician,
+            registrationDate: p.registrationDate,
+            lastVisit: p.lastVisit,
+            status: p.status,
+            insuranceProvider: p.insuranceProvider,
+            insuranceId: p.insuranceId,
+            // Use real scan records from the patient scan-history endpoint.
+            mriScans: countsByPatientId[p.id] ?? 0,
+            diagnosis: p.diagnosis,
+            notes: p.notes,
+          })),
+        );
+      } catch {
+        setPatientData([]);
+        setPatientScansById({});
+        setTotalMriScans(0);
+      }
+    };
+
+    loadPatients();
   }, []);
 
   const filteredPatients = patientData
@@ -394,6 +459,19 @@ const PatientRecords: React.FC = () => {
     'from-orange-50 to-amber-50 border-orange-200',
     'from-teal-50 to-emerald-50 border-teal-200',
   ];
+
+  const getPatientTheme = (patientId: string): string => {
+    const visibleIndex = filteredPatients.findIndex((p) => p.id === patientId);
+    if (visibleIndex >= 0) return folderColors[visibleIndex % folderColors.length];
+
+    const allIndex = patientData.findIndex((p) => p.id === patientId);
+    const fallbackIndex = allIndex >= 0 ? allIndex : 0;
+    return folderColors[fallbackIndex % folderColors.length];
+  };
+
+  const selectedPatientTheme = selectedPatient
+    ? getPatientTheme(selectedPatient.id)
+    : folderColors[0];
 
   const resetNewPatientForm = () => {
     setNewPatientForm({
@@ -493,46 +571,210 @@ const PatientRecords: React.FC = () => {
       const created = await patientService.create(payload);
       setPatientData((prev) => [created, ...prev]);
     } catch {
-      const fallbackId = `P-${Math.floor(10000 + Math.random() * 90000)}`;
-      const fallbackFileNo = `NRO-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`;
-
-      const fallbackPatient: Patient = {
-        id: fallbackId,
-        fileNo: fallbackFileNo,
-        firstName: payload.firstName,
-        lastName: payload.lastName,
-        dateOfBirth: payload.dateOfBirth,
-        age: getAgeFromDob(payload.dateOfBirth),
-        gender: payload.gender,
-        bloodType: payload.bloodType,
-        phone: payload.phone,
-        email: payload.email,
-        address: payload.address,
-        city: payload.city,
-        emergencyContact: payload.emergencyContact,
-        height: payload.height,
-        weight: payload.weight,
-        bmi: 0,
-        allergies: payload.allergies,
-        chronicConditions: payload.chronicConditions,
-        medications: payload.medications,
-        primaryPhysician: payload.primaryPhysician,
-        registrationDate: today,
-        lastVisit: today,
-        status: 'active',
-        insuranceProvider: payload.insuranceProvider,
-        insuranceId: payload.insuranceId,
-        mriScans: 0,
-        diagnosis: 'Pending — Awaiting review',
-        notes: newPatientForm.notes.trim() || 'New patient record created from dashboard.',
-      };
-
-      setPatientData((prev) => [fallbackPatient, ...prev]);
+      setAddPatientError('Failed to create patient. Please try again when backend is available.');
+      return;
     } finally {
       setIsCreatingPatient(false);
     }
 
     closeAddPatientModal();
+  };
+
+  const handleDeletePatient = async () => {
+    if (!patientToDelete) return;
+
+    setIsDeletingPatient(true);
+    try {
+      await patientService.delete(patientToDelete.id);
+      setPatientData((prev) => prev.filter((p) => p.id !== patientToDelete.id));
+      setSelectedPatient((prev) => (prev?.id === patientToDelete.id ? null : prev));
+      setPatientToDelete(null);
+      await showDeleteSuccessAlert({
+        title: 'Patient Deleted',
+        text: 'The patient record was deleted successfully.',
+      });
+    } catch {
+      // Preserve existing records when delete fails.
+    }
+    setIsDeletingPatient(false);
+  };
+
+  const openPatientFile = (patient: Patient) => {
+    setSelectedPatient(patient);
+    setActiveTab('bio');
+    setSelectedPatientScanIds([]);
+    setScanDeleteTargets([]);
+
+    if (patientScansById[patient.id]) return;
+
+    setIsLoadingPatientScans(true);
+    patientService
+      .getScans(patient.id)
+        .then((scans) => {
+          const sortedScans = [...scans].sort((a, b) => (
+            new Date(b.date).getTime() - new Date(a.date).getTime()
+          ));
+          setPatientScansById((prev) => ({ ...prev, [patient.id]: sortedScans }));
+          setSelectedPatientScanIds((prev) => prev.filter((id) => sortedScans.some((scan) => scan.id === id)));
+        })
+      .catch(() => {
+        setPatientScansById((prev) => ({ ...prev, [patient.id]: [] }));
+      })
+      .finally(() => {
+        setIsLoadingPatientScans(false);
+      });
+  };
+
+  const toggleSelectPatient = (patientId: string) => {
+    setSelectedPatientIds((prev) => (
+      prev.includes(patientId)
+        ? prev.filter((id) => id !== patientId)
+        : [...prev, patientId]
+    ));
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (!filteredPatients.length) return;
+    const visibleIds = filteredPatients.map((p) => p.id);
+    const allVisibleSelected = visibleIds.every((id) => selectedPatientIds.includes(id));
+    setSelectedPatientIds((prev) => {
+      if (allVisibleSelected) {
+        return prev.filter((id) => !visibleIds.includes(id));
+      }
+      const merged = new Set([...prev, ...visibleIds]);
+      return Array.from(merged);
+    });
+  };
+
+  const handleBulkRefer = async () => {
+    if (!selectedPatientIds.length) return;
+
+    setIsBulkProcessing(true);
+    const selectedIds = [...selectedPatientIds];
+    try {
+      const results = await Promise.allSettled(
+        selectedIds.map((id) => patientService.update(id, { status: 'referred' })),
+      );
+
+      const successIds = selectedIds.filter((_, idx) => results[idx].status === 'fulfilled');
+      if (successIds.length > 0) {
+        setPatientData((prev) => prev.map((p) => (
+          successIds.includes(p.id)
+            ? { ...p, status: 'referred' }
+            : p
+        )));
+      }
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!selectedPatientIds.length || isBulkProcessing) return;
+    const confirmed = window.confirm(`Delete ${selectedPatientIds.length} selected patient record(s)? This cannot be undone.`);
+    if (!confirmed) return;
+
+    setIsBulkProcessing(true);
+    const selectedIds = [...selectedPatientIds];
+    try {
+      const results = await Promise.allSettled(
+        selectedIds.map((id) => patientService.delete(id)),
+      );
+
+      const successIds = selectedIds.filter((_, idx) => results[idx].status === 'fulfilled');
+      if (successIds.length > 0) {
+        setPatientData((prev) => prev.filter((p) => !successIds.includes(p.id)));
+        setSelectedPatientIds((prev) => prev.filter((id) => !successIds.includes(id)));
+        setSelectedPatient((prev) => (
+          prev && successIds.includes(prev.id) ? null : prev
+        ));
+      }
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  const updatePatientScanStateAfterDelete = (patientId: string, deletedIds: string[]) => {
+    setPatientScansById((prev) => {
+      const existing = prev[patientId] ?? [];
+      return {
+        ...prev,
+        [patientId]: existing.filter((scan) => !deletedIds.includes(scan.id)),
+      };
+    });
+    setSelectedPatientScanIds((prev) => prev.filter((id) => !deletedIds.includes(id)));
+    setPatientData((prev) => prev.map((patient) => (
+      patient.id === patientId
+        ? { ...patient, mriScans: Math.max(0, patient.mriScans - deletedIds.length) }
+        : patient
+    )));
+    setSelectedPatient((prev) => (
+      prev && prev.id === patientId
+        ? { ...prev, mriScans: Math.max(0, prev.mriScans - deletedIds.length) }
+        : prev
+    ));
+    setTotalMriScans((prev) => Math.max(0, prev - deletedIds.length));
+  };
+
+  const toggleSelectPatientScan = (scanId: string) => {
+    setSelectedPatientScanIds((prev) => (
+      prev.includes(scanId)
+        ? prev.filter((id) => id !== scanId)
+        : [...prev, scanId]
+    ));
+  };
+
+  const toggleSelectAllPatientScans = (scans: ScanRecord[]) => {
+    if (!scans.length) return;
+    const scanIds = scans.map((scan) => scan.id);
+    const allSelected = scanIds.every((id) => selectedPatientScanIds.includes(id));
+    setSelectedPatientScanIds((prev) => {
+      if (allSelected) {
+        return prev.filter((id) => !scanIds.includes(id));
+      }
+      return Array.from(new Set([...prev, ...scanIds]));
+    });
+  };
+
+  const openScanDeleteModal = (scans: ScanRecord[]) => {
+    if (!scans.length) return;
+    setScanDeleteTargets(scans);
+  };
+
+  const handleDeletePatientScans = async () => {
+    if (!selectedPatient || !scanDeleteTargets.length) return;
+
+    setIsDeletingScans(true);
+    try {
+      const { deletedIds, failedIds } = await scanService.deleteMany(scanDeleteTargets.map((scan) => scan.id));
+      if (deletedIds.length > 0) {
+        updatePatientScanStateAfterDelete(selectedPatient.id, deletedIds);
+        await showDeleteSuccessAlert({
+          title: deletedIds.length === 1 ? 'Scan Deleted' : 'Scans Deleted',
+          text: deletedIds.length === 1
+            ? 'The patient scan was deleted successfully.'
+            : `${deletedIds.length} patient scans were deleted successfully.`,
+        });
+      }
+      setScanDeleteTargets([]);
+      if (failedIds.length > 0) {
+        // Keep the modal closed but preserve the visible records that failed.
+      }
+    } finally {
+      setIsDeletingScans(false);
+    }
+  };
+
+  const openScanInLogs = (scanId: string) => {
+    setSelectedPatient(null);
+    setSelectedPatientScanIds([]);
+    setScanDeleteTargets([]);
+    navigate('/dashboard/scan-logs', {
+      state: {
+        focusScanId: scanId,
+        focusSource: 'patient-records',
+      },
+    });
   };
 
   return (
@@ -568,6 +810,30 @@ const PatientRecords: React.FC = () => {
             />
           </div>
           <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-xl border border-gray-200 overflow-hidden bg-white">
+              <button
+                type="button"
+                onClick={() => setViewMode('folders')}
+                className={`px-3 py-2.5 text-xs font-semibold transition-colors ${
+                  viewMode === 'folders'
+                    ? 'bg-primary-500 text-white'
+                    : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                Folder View
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`px-3 py-2.5 text-xs font-semibold transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-primary-500 text-white'
+                    : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                List View
+              </button>
+            </div>
             <HiOutlineFunnel className="w-4 h-4 text-gray-400" />
             <select
               value={statusFilter}
@@ -603,7 +869,7 @@ const PatientRecords: React.FC = () => {
               <HiOutlineFolderOpen className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{patients.length}</p>
+              <p className="text-2xl font-bold text-gray-900">{patientData.length}</p>
               <p className="text-xs text-gray-500">Total Records</p>
             </div>
           </div>
@@ -615,7 +881,7 @@ const PatientRecords: React.FC = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-gray-900">
-                {patients.filter((p) => p.status === 'active').length}
+                {patientData.filter((p) => p.status === 'active').length}
               </p>
               <p className="text-xs text-gray-500">Active Patients</p>
             </div>
@@ -628,7 +894,7 @@ const PatientRecords: React.FC = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-gray-900">
-                {patients.filter((p) => p.status === 'referred').length}
+                {patientData.filter((p) => p.status === 'referred').length}
               </p>
               <p className="text-xs text-gray-500">Referred</p>
             </div>
@@ -641,7 +907,7 @@ const PatientRecords: React.FC = () => {
             </div>
             <div>
               <p className="text-2xl font-bold text-gray-900">
-                {patients.reduce((a, p) => a + p.mriScans, 0)}
+                {totalMriScans}
               </p>
               <p className="text-xs text-gray-500">Total MRI Scans</p>
             </div>
@@ -649,21 +915,47 @@ const PatientRecords: React.FC = () => {
         </div>
       </div>
 
+      {viewMode === 'list' && (
+        <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-gray-800">
+              {selectedPatientIds.length} selected
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBulkRefer}
+                disabled={!selectedPatientIds.length || isBulkProcessing}
+                className="px-3 py-2 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50"
+              >
+                Mark as Referred
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                disabled={!selectedPatientIds.length || isBulkProcessing}
+                className="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors disabled:opacity-50"
+              >
+                {isBulkProcessing ? 'Processing...' : 'Delete Selected'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Patient Folder Grid */}
+      {viewMode === 'folders' && (
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredPatients.map((patient, idx) => {
           const colorClass = folderColors[idx % folderColors.length];
           const sc = statusConfig[patient.status];
 
           return (
-            <button
-              key={patient.id}
-              onClick={() => {
-                setSelectedPatient(patient);
-                setActiveTab('bio');
-              }}
-              className="text-left group"
-            >
+            <div key={patient.id} className="relative group">
+              <button
+                onClick={() => openPatientFile(patient)}
+                className="text-left w-full"
+              >
               {/* Folder Tab */}
               <div className="flex items-end pl-3">
                 <div
@@ -728,10 +1020,75 @@ const PatientRecords: React.FC = () => {
                   </div>
                 </div>
               </div>
-            </button>
+              </button>
+            </div>
           );
         })}
       </div>
+      )}
+
+      {viewMode === 'list' && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50 border-b border-gray-100">
+                <tr className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  <th className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={filteredPatients.length > 0 && filteredPatients.every((p) => selectedPatientIds.includes(p.id))}
+                      onChange={toggleSelectAllVisible}
+                    />
+                  </th>
+                  <th className="px-4 py-3">Patient</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Scans</th>
+                  <th className="px-4 py-3">Last Visit</th>
+                  <th className="px-4 py-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPatients.map((patient) => {
+                  const sc = statusConfig[patient.status];
+                  return (
+                    <tr key={patient.id} className="border-b border-gray-100 hover:bg-gray-50/60">
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedPatientIds.includes(patient.id)}
+                          onChange={() => toggleSelectPatient(patient.id)}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div>
+                          <p className="font-semibold text-gray-900">{patient.firstName} {patient.lastName}</p>
+                          <p className="text-xs text-gray-500">{patient.id} • {patient.fileNo}</p>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${sc.bg} ${sc.text}`}>
+                          {sc.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-700">{patient.mriScans}</td>
+                      <td className="px-4 py-3 text-gray-700">{patient.lastVisit}</td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => openPatientFile(patient)}
+                          className="text-xs font-semibold text-primary-600 hover:text-primary-800"
+                        >
+                          Open Folder
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {filteredPatients.length === 0 && (
         <div className="py-16 text-center bg-white rounded-xl border border-gray-100 shadow-card">
@@ -1037,30 +1394,127 @@ const PatientRecords: React.FC = () => {
         </form>
       </Modal>
 
-      {selectedPatient && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-8 pb-8 overflow-y-auto">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-gray-900/50 backdrop-blur-sm animate-fade-in"
-            onClick={() => setSelectedPatient(null)}
-          />
+      <Modal
+        isOpen={!!patientToDelete}
+        onClose={() => setPatientToDelete(null)}
+        title="Delete Patient"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            This action permanently removes the patient record. You can not undo this operation.
+          </p>
+          {patientToDelete && (
+            <div className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <p className="font-semibold">
+                {patientToDelete.firstName} {patientToDelete.lastName}
+              </p>
+              <p className="text-xs mt-1">ID: {patientToDelete.id}</p>
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setPatientToDelete(null)}
+              className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+              disabled={isDeletingPatient}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDeletePatient}
+              className="px-4 py-2 rounded-lg bg-red-600 text-sm font-semibold text-white hover:bg-red-700 transition-colors disabled:opacity-60"
+              disabled={isDeletingPatient}
+            >
+              {isDeletingPatient ? 'Deleting...' : 'Delete Patient'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
+      <Modal
+        isOpen={scanDeleteTargets.length > 0}
+        onClose={() => setScanDeleteTargets([])}
+        title="Delete Patient Scans"
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            This will permanently remove the selected scan log record{scanDeleteTargets.length === 1 ? '' : 's'} for this patient.
+          </p>
+          {selectedPatient && (
+            <div className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <p className="font-semibold">
+                {selectedPatient.firstName} {selectedPatient.lastName}
+              </p>
+              <p className="text-xs mt-1">
+                {scanDeleteTargets.length} scan{scanDeleteTargets.length === 1 ? '' : 's'} selected
+              </p>
+            </div>
+          )}
+          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 space-y-1 max-h-40 overflow-y-auto">
+            {scanDeleteTargets.slice(0, 6).map((scan) => (
+              <p key={scan.id}>
+                <span className="font-semibold">{scan.id}</span> - {scan.tumorDetected ? (scan.tumorType || 'Tumor detected') : 'No tumor detected'}
+              </p>
+            ))}
+            {scanDeleteTargets.length > 6 && (
+              <p className="text-xs text-gray-500">
+                And {scanDeleteTargets.length - 6} more scan{scanDeleteTargets.length - 6 === 1 ? '' : 's'}.
+              </p>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setScanDeleteTargets([])}
+              className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+              disabled={isDeletingScans}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDeletePatientScans}
+              className="px-4 py-2 rounded-lg bg-red-600 text-sm font-semibold text-white hover:bg-red-700 transition-colors disabled:opacity-60"
+              disabled={isDeletingScans}
+            >
+              {isDeletingScans ? 'Deleting...' : scanDeleteTargets.length === (patientScansById[selectedPatient?.id || ''] ?? []).length ? 'Delete All Scans' : 'Delete Selected Scans'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {selectedPatient && (
+        <Modal
+          isOpen={!!selectedPatient}
+          onClose={() => {
+            setSelectedPatient(null);
+            setSelectedPatientScanIds([]);
+            setScanDeleteTargets([]);
+          }}
+          title="Patient File"
+          maxWidth="3xl"
+          showHeader={false}
+          bodyClassName="p-0"
+        >
           {/* File Panel */}
-          <div className="relative bg-white rounded-2xl shadow-modal w-full max-w-3xl mx-4 animate-slide-up">
+          <div className="relative bg-white rounded-2xl shadow-modal w-full max-w-3xl mx-auto max-h-[84vh] flex flex-col overflow-hidden animate-slide-up">
             {/* File Tab */}
             <div className="flex items-end pl-6 -mb-px relative z-10">
-              <div className="px-5 py-2 bg-amber-50 border border-amber-200 border-b-0 rounded-t-xl text-sm font-semibold text-amber-800">
+              <div className={`px-5 py-2 bg-gradient-to-b ${selectedPatientTheme} border border-b-0 rounded-t-xl text-sm font-semibold text-gray-700`}>
                 📁 {selectedPatient.fileNo}
               </div>
             </div>
 
             {/* File Container */}
-            <div className="border-2 border-amber-200 rounded-xl rounded-tl-none bg-gradient-to-br from-amber-50/50 to-white overflow-hidden">
+            <div className={`border-2 rounded-xl rounded-tl-none bg-gradient-to-br ${selectedPatientTheme} flex-1 min-h-0 overflow-hidden`}>
               {/* Header */}
-              <div className="px-6 py-5 bg-gradient-to-r from-amber-50 to-orange-50/30 border-b border-amber-100">
+              <div className={`px-6 py-5 bg-gradient-to-r ${selectedPatientTheme} border-b border-black/5`}>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-full bg-white border-2 border-amber-200 shadow-sm flex items-center justify-center">
+                    <div className="w-16 h-16 rounded-full bg-white/90 border-2 border-white shadow-sm flex items-center justify-center">
                       <span className="text-xl font-bold text-gray-700">
                         {getInitials(selectedPatient)}
                       </span>
@@ -1078,6 +1532,14 @@ const PatientRecords: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPatientToDelete(selectedPatient)}
+                      className="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold transition-colors"
+                      title="Delete Patient"
+                    >
+                      Delete
+                    </button>
                     <button className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-white/60 transition-colors" title="Print">
                       <HiOutlinePrinter className="w-4 h-4" />
                     </button>
@@ -1085,7 +1547,11 @@ const PatientRecords: React.FC = () => {
                       <HiOutlineArrowDownTray className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => setSelectedPatient(null)}
+                      onClick={() => {
+                        setSelectedPatient(null);
+                        setSelectedPatientScanIds([]);
+                        setScanDeleteTargets([]);
+                      }}
                       className="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
                     >
                       <HiOutlineXMark className="w-5 h-5" />
@@ -1095,7 +1561,7 @@ const PatientRecords: React.FC = () => {
               </div>
 
               {/* Tabs */}
-              <div className="px-6 pt-3 border-b border-amber-100 bg-white/40">
+              <div className="px-6 pt-3 border-b border-black/5 bg-white/70">
                 <div className="flex gap-1">
                   {[
                     { key: 'bio', label: 'Biodata', icon: HiOutlineUser },
@@ -1120,7 +1586,7 @@ const PatientRecords: React.FC = () => {
               </div>
 
               {/* Tab Content */}
-              <div className="p-6 bg-white min-h-[380px]">
+              <div className="p-6 pb-10 bg-white/90 flex-1 min-h-0 overflow-y-auto">
                 {/* ─── BIODATA ─────────────────────────── */}
                 {activeTab === 'bio' && (
                   <div className="grid md:grid-cols-2 gap-6 animate-fade-in">
@@ -1311,60 +1777,142 @@ const PatientRecords: React.FC = () => {
                 {/* ─── SCAN RECORDS ────────────────────── */}
                 {activeTab === 'scans' && (
                   <div className="animate-fade-in">
-                    <div className="flex items-center justify-between mb-4">
-                      <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                        MRI Scan History
-                      </h4>
-                      <span className="text-sm font-semibold text-primary-600">
-                        {selectedPatient.mriScans} total scan{selectedPatient.mriScans !== 1 ? 's' : ''}
-                      </span>
-                    </div>
-                    <div className="space-y-3">
-                      {Array.from({ length: selectedPatient.mriScans }, (_, i) => {
-                        const scanDate = new Date(selectedPatient.lastVisit);
-                        scanDate.setDate(scanDate.getDate() - i * 14);
-                        const isLatest = i === 0;
-                        return (
-                          <div
-                            key={i}
-                            className={`flex items-center gap-4 p-4 rounded-xl border transition-colors ${
-                              isLatest
-                                ? 'bg-primary-50 border-primary-200'
-                                : 'bg-gray-50 border-gray-100 hover:bg-gray-100/50'
-                            }`}
-                          >
-                            <div
-                              className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                                isLatest ? 'bg-primary-500 text-white' : 'bg-white text-gray-400 border border-gray-200'
-                              }`}
+                    {(() => {
+                      const currentPatientScans = patientScansById[selectedPatient.id] ?? [];
+                      const allPatientScansSelected = currentPatientScans.length > 0
+                        && currentPatientScans.every((scan) => selectedPatientScanIds.includes(scan.id));
+
+                      return (
+                        <>
+                    <div className="mb-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                          MRI Scan History
+                        </h4>
+                        <span className="text-sm font-semibold text-primary-600">
+                          {currentPatientScans.length} total scan{currentPatientScans.length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      {currentPatientScans.length > 0 && (
+                        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                          <label className="inline-flex items-center gap-2 text-sm font-medium text-gray-700">
+                            <input
+                              type="checkbox"
+                              checked={allPatientScansSelected}
+                              onChange={() => toggleSelectAllPatientScans(currentPatientScans)}
+                              aria-label="Select all scans for this patient"
+                            />
+                            <span>{selectedPatientScanIds.length} selected</span>
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openScanDeleteModal(currentPatientScans.filter((scan) => selectedPatientScanIds.includes(scan.id)))}
+                              disabled={!selectedPatientScanIds.length || isDeletingScans}
+                              className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
                             >
-                              <LuBrain className="w-5 h-5" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold text-gray-900">
-                                Brain MRI Scan #{selectedPatient.mriScans - i}
-                                {isLatest && (
-                                  <span className="ml-2 text-[10px] bg-primary-500 text-white px-1.5 py-0.5 rounded-full font-bold">
-                                    LATEST
-                                  </span>
-                                )}
-                              </p>
-                              <p className="text-xs text-gray-500">
-                                {scanDate.toLocaleDateString('en-US', {
-                                  month: 'long',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                })}{' '}
-                                • {selectedPatient.primaryPhysician}
-                              </p>
-                            </div>
-                            <button className="text-xs font-medium text-primary-600 hover:text-primary-800 transition-colors">
-                              View
+                              <HiOutlineTrash className="w-4 h-4" />
+                              Delete Selected
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openScanDeleteModal(currentPatientScans)}
+                              disabled={!currentPatientScans.length || isDeletingScans}
+                              className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                            >
+                              <HiOutlineTrash className="w-4 h-4" />
+                              Delete All
                             </button>
                           </div>
-                        );
-                      })}
+                        </div>
+                      )}
                     </div>
+                    {isLoadingPatientScans && !patientScansById[selectedPatient.id] ? (
+                      <div className="p-4 text-sm text-gray-500 bg-gray-50 rounded-xl border border-gray-100">
+                        Loading scan records...
+                      </div>
+                    ) : currentPatientScans.length === 0 ? (
+                      <div className="p-4 text-sm text-gray-500 bg-gray-50 rounded-xl border border-gray-100">
+                        No scan records available for this patient.
+                      </div>
+                    ) : (
+                      <div className="max-h-[21rem] space-y-3 overflow-y-auto pr-1 scrollbar-thin">
+                        {currentPatientScans.map((scan, i) => {
+                          const isLatest = i === 0;
+                          const statusStyles: Record<string, string> = {
+                            completed: 'bg-green-100 text-green-700',
+                            processing: 'bg-blue-100 text-blue-700',
+                            pending: 'bg-amber-100 text-amber-700',
+                            failed: 'bg-red-100 text-red-700',
+                          };
+
+                          return (
+                            <div
+                              key={scan.id}
+                              onClick={() => openScanInLogs(scan.id)}
+                              className={`flex cursor-pointer items-center gap-4 p-4 rounded-xl border transition-colors ${
+                                isLatest
+                                  ? 'bg-primary-50 border-primary-200 hover:bg-primary-100/70'
+                                  : 'bg-gray-50 border-gray-100 hover:bg-gray-100/70'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedPatientScanIds.includes(scan.id)}
+                                onClick={(event) => event.stopPropagation()}
+                                onChange={() => toggleSelectPatientScan(scan.id)}
+                                aria-label={`Select scan ${scan.id}`}
+                              />
+                              <div
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                                  isLatest ? 'bg-primary-500 text-white' : 'bg-white text-gray-400 border border-gray-200'
+                                }`}
+                              >
+                                <LuBrain className="w-5 h-5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-semibold text-gray-900 flex flex-wrap items-center gap-2">
+                                  MRI Scan {scan.id.slice(0, 8)}
+                                  {isLatest && (
+                                    <span className="text-[10px] bg-primary-500 text-white px-1.5 py-0.5 rounded-full font-bold">
+                                      LATEST
+                                    </span>
+                                  )}
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusStyles[scan.status] || 'bg-gray-100 text-gray-600'}`}>
+                                    {scan.status}
+                                  </span>
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  {new Date(scan.date).toLocaleDateString('en-US', {
+                                    month: 'long',
+                                    day: 'numeric',
+                                    year: 'numeric',
+                                  })}
+                                  {' • '}
+                                  {scan.tumorDetected
+                                    ? `${scan.tumorType || 'Tumor'} (${(scan.confidence * 100).toFixed(1)}%)`
+                                    : 'No tumor detected'}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openScanDeleteModal([scan]);
+                                }}
+                                className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
+                              >
+                                <HiOutlineTrash className="w-4 h-4" />
+                                Delete
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -1410,7 +1958,7 @@ const PatientRecords: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

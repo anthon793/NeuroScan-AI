@@ -60,17 +60,17 @@ const Home: React.FC = () => {
       <section className="pt-32 pb-20 px-6 relative overflow-hidden">
         {/* Background decoration */}
         <div className="absolute inset-0 bg-grid-pattern opacity-30" />
-        <div className="absolute top-20 right-0 w-[500px] h-[500px] bg-primary-500/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-blue-500/5 rounded-full blur-3xl" />
+        <div className="absolute top-20 right-0 w-[420px] h-[420px] bg-primary-500/5 rounded-full blur-3xl home-glow" />
+        <div className="absolute bottom-0 left-0 w-[320px] h-[320px] bg-blue-500/5 rounded-full blur-3xl home-glow" />
 
         <div className="max-w-7xl mx-auto relative">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 bg-accent-100 text-primary-500 px-4 py-2 rounded-full text-sm font-semibold mb-6">
+            <div className="inline-flex items-center gap-2 bg-accent-100 text-primary-500 px-4 py-2 rounded-full text-sm font-semibold mb-6 home-reveal">
               <HiOutlineSignal className="w-4 h-4" />
               Powered by YOLOv8 Deep Learning
             </div>
 
-            <h1 className="text-5xl md:text-6xl font-extrabold text-gray-900 leading-tight mb-6">
+            <h1 className="text-5xl md:text-6xl font-extrabold text-gray-900 leading-tight mb-6 home-reveal home-reveal-delay-1">
               Brain MRI{' '}
               <span className="text-primary-500 relative">
                 Tumor Detection
@@ -87,13 +87,13 @@ const Home: React.FC = () => {
               System
             </h1>
 
-            <p className="text-lg text-gray-600 leading-relaxed mb-8 max-w-2xl">
+            <p className="text-lg text-gray-600 leading-relaxed mb-8 max-w-2xl home-reveal home-reveal-delay-2">
               Advanced AI-powered diagnostic platform for automated brain tumor detection and
               classification. Leveraging state-of-the-art YOLOv8 architecture to assist
               radiologists with real-time, high-accuracy MRI analysis.
             </p>
 
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-4 home-reveal home-reveal-delay-3">
               <Link
                 to="/login"
                 className="inline-flex items-center gap-2 bg-primary-500 text-white px-7 py-3.5 rounded-xl text-base font-semibold hover:bg-primary-600 transition-all shadow-lg shadow-primary-500/25 hover:shadow-xl hover:shadow-primary-500/30"
@@ -110,7 +110,7 @@ const Home: React.FC = () => {
             </div>
 
             {/* Stats */}
-            <div className="flex flex-wrap gap-8 mt-12 pt-8 border-t border-gray-100">
+            <div className="flex flex-wrap gap-8 mt-12 pt-8 border-t border-gray-100 home-reveal home-reveal-delay-4">
               <div>
                 <p className="text-3xl font-bold text-primary-500">91.8%</p>
                 <p className="text-sm text-gray-500 mt-1">Model Accuracy (mAP@50)</p>
@@ -132,11 +132,11 @@ const Home: React.FC = () => {
 
           {/* Hero Visual */}
           <div className="hidden lg:block absolute right-0 top-8 w-[420px] h-[420px]">
-            <div className="relative w-full h-full">
+            <div className="relative w-full h-full home-reveal home-reveal-delay-2">
               {/* Brain scan visual */}
               <div className="absolute inset-0 bg-gradient-to-br from-primary-500/10 to-blue-500/10 rounded-3xl border border-primary-500/20 overflow-hidden">
                 <div className="absolute inset-4 rounded-2xl bg-gradient-to-br from-gray-900 to-gray-800 flex items-center justify-center">
-                  <div className="relative">
+                  <div className="relative home-float">
                     <LuBrain className="w-32 h-32 text-primary-500/30" />
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className="w-16 h-16 border-2 border-green-400 rounded-lg animate-pulse flex items-center justify-center">
@@ -149,7 +149,7 @@ const Home: React.FC = () => {
                 </div>
               </div>
               {/* Floating badges */}
-              <div className="absolute -left-6 top-12 bg-white rounded-xl shadow-elevated px-4 py-3 animate-fade-in">
+              <div className="absolute -left-6 top-12 bg-white rounded-xl shadow-elevated px-4 py-3 home-reveal home-reveal-delay-3">
                 <div className="flex items-center gap-2">
                   <HiOutlineCheckCircle className="w-5 h-5 text-green-500" />
                   <div>
@@ -158,7 +158,7 @@ const Home: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <div className="absolute -right-4 bottom-20 bg-white rounded-xl shadow-elevated px-4 py-3 animate-fade-in">
+              <div className="absolute -right-4 bottom-20 bg-white rounded-xl shadow-elevated px-4 py-3 home-reveal home-reveal-delay-4">
                 <div className="flex items-center gap-2">
                   <HiOutlineChartBar className="w-5 h-5 text-primary-500" />
                   <div>
@@ -173,7 +173,7 @@ const Home: React.FC = () => {
       </section>
 
       {/* ─── Features Section ───────────────────────────── */}
-      <section id="features" className="py-20 px-6 bg-gray-50">
+      <section id="features" className="py-20 px-6 bg-gray-50 home-section">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
@@ -228,7 +228,7 @@ const Home: React.FC = () => {
       </section>
 
       {/* ─── How It Works ───────────────────────────────── */}
-      <section id="how-it-works" className="py-20 px-6 bg-white">
+      <section id="how-it-works" className="py-20 px-6 bg-white home-section">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">How It Works</h2>
@@ -286,7 +286,7 @@ const Home: React.FC = () => {
       </section>
 
       {/* ─── Disclaimer ─────────────────────────────────── */}
-      <section className="py-6 px-6 bg-amber-50 border-y border-amber-200">
+      <section className="py-6 px-6 bg-amber-50 border-y border-amber-200 home-section">
         <div className="max-w-7xl mx-auto flex items-start gap-4">
           <HiOutlineExclamationTriangle className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />
           <div>
@@ -302,7 +302,7 @@ const Home: React.FC = () => {
       </section>
 
       {/* ─── Footer ─────────────────────────────────────── */}
-      <footer id="about" className="bg-gray-900 text-gray-400 py-16 px-6">
+      <footer id="about" className="bg-gray-900 text-gray-400 py-16 px-6 home-section">
         <div className="max-w-7xl mx-auto">
           <div className="grid md:grid-cols-4 gap-12 mb-12">
             <div className="md:col-span-2">

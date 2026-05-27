@@ -30,12 +30,16 @@ const ModelTraining: React.FC = () => {
   const [currentEpoch, setCurrentEpoch] = useState(0);
   const [trainingData, setTrainingData] = useState<TrainingMetrics[]>([]);
   const [logs, setLogs] = useState<string[]>([]);
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const logsContainerRef = useRef<HTMLDivElement>(null);
 
   const latestMetrics = trainingData.length > 0 ? trainingData[trainingData.length - 1] : null;
 
   useEffect(() => {
-    logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!logsContainerRef.current || logs.length === 0) return;
+    logsContainerRef.current.scrollTo({
+      top: logsContainerRef.current.scrollHeight,
+      behavior: 'smooth',
+    });
   }, [logs]);
 
   const startTraining = () => {
@@ -275,7 +279,7 @@ const ModelTraining: React.FC = () => {
               </div>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto scrollbar-thin font-mono text-xs space-y-0.5">
+          <div ref={logsContainerRef} className="flex-1 overflow-y-auto scrollbar-thin font-mono text-xs space-y-0.5">
             {logs.length > 0 ? (
               logs.map((log, i) => (
                 <p key={i} className="text-gray-400 leading-relaxed">
@@ -285,7 +289,6 @@ const ModelTraining: React.FC = () => {
             ) : (
               <p className="text-gray-600 italic">No training logs yet...</p>
             )}
-            <div ref={logsEndRef} />
           </div>
         </div>
       </div>
