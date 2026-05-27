@@ -1,270 +1,256 @@
-# NeuroScan AI — Brain MRI Detection Platform
+# NeuroScan AI
 
-A modern web-based platform for AI-powered brain tumor detection from MRI scans, built with React, TypeScript, and Vite.
+NeuroScan AI is a full-stack brain MRI analysis platform for uploading scans, running tumor detection, reviewing model output, generating reports, and managing clinical dashboard workflows.
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)
-![Node Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)
+The project currently includes a React + TypeScript frontend and a FastAPI backend with YOLO-based MRI detection, explainability output, orientation handling, 3D visualization support, patient records, reports, users, notifications, and system settings.
 
-## 📋 Features
+## Features
 
-- **Patient Management** — Complete patient records with biodata, medical history, and scan records
-- **MRI Upload & Analysis** — Upload brain MRI scans for AI-powered tumor detection
-- **Model Training** — Train and fine-tune YOLOv8 tumor detection models
-- **Evaluation Metrics** — Comprehensive model evaluation with PR curves, loss history, and confusion matrices
-- **Real-time Dashboard** — Monitor scanning activity, detections, and model performance
-- **Role-Based Access** — Support for Super Admin, Radiologist, and Researcher roles
-- **Responsive Design** — Mobile-friendly interface with Tailwind CSS
+- Brain MRI upload and scan review workflow
+- YOLO-powered tumor detection using `backend/best.pt`
+- Detection confidence, tumor type, bounding box, annotated image, and review recommendations
+- Explainability artifacts for detection review
+- 3D visualization and reconstruction endpoints for scan/tumor context
+- Patient records with scan history and notes
+- Report generation and report download endpoints
+- Role-based access for Super Admin, Radiologist, and Researcher users
+- Dashboard analytics for scan totals, tumor distribution, weekly activity, and pending reviews
+- Auth flow with JWT tokens, refresh tokens, protected routes, and mock-login fallback when the API is unavailable
+- Admin tools for users and system settings
 
-## 🚀 Quick Start
+## Tech Stack
 
-### Prerequisites
+### Frontend
 
-- **Node.js**: 18.0.0 or higher
-- **npm**: 9.0.0 or higher
-- **Git**: For version control
+- React 18
+- TypeScript
+- Vite
+- Tailwind CSS
+- React Router
+- Axios
+- Recharts
+- React Icons
+- Three.js / VTK.js for 3D views
+- PDF.js for report previews
 
-### Installation
+### Backend
 
-```bash
-# Clone the repository
-git clone https://github.com/anthon793/brain-mri-frontend.git
-cd brain-mri-frontend
+- FastAPI
+- Pydantic / Pydantic Settings
+- Uvicorn
+- Python Jose / Passlib
+- Ultralytics YOLO
+- Pillow, NumPy, SciPy, scikit-image
+- pydicom and nibabel for medical imaging metadata
+- ReportLab for PDF report generation
+- Google GenAI integration hooks for optional narrative assistance
 
-# Install dependencies
-npm install
+## Project Structure
 
-# Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your API endpoint
-```
-
-### Development
-
-```bash
-# Start the dev server on http://localhost:5173
-npm run dev
-
-# The app will automatically open in your browser
-```
-
-### Building for Production
-
-```bash
-# Build the project
-npm run build
-
-# Preview the production build locally
-npm run preview
-```
-
-## 📁 Project Structure
-
-```
+```text
 neuroscan-ai/
-├── src/
-│   ├── api/              # API client and services
-│   │   ├── client.ts     # Axios instance with interceptors
-│   │   ├── services/     # Domain-specific API services
-│   │   └── types.ts      # TypeScript interfaces for API
-│   ├── components/       # Reusable React components
-│   │   ├── auth/         # Authentication components
-│   │   ├── layout/       # Layout components (Navbar, Sidebar)
-│   │   └── ui/           # Generic UI components (Modal, Cards)
-│   ├── context/          # React context (Auth state)
-│   ├── pages/            # Page components (routes)
-│   │   └── dashboard/    # Dashboard sub-pages
-│   ├── hooks/            # Custom React hooks
-│   ├── types/            # Global TypeScript interfaces
-│   ├── data/             # Mock data for development
-│   ├── App.tsx           # Main app component with routing
-│   └── main.tsx          # React entry point
-├── public/               # Static assets
-├── dist/                 # Production build output
-├── .env.example          # Environment variables template
-├── .gitignore            # Git ignore patterns
-├── package.json          # Dependencies and scripts
-├── tsconfig.json         # TypeScript configuration
-├── vite.config.ts        # Vite configuration
-└── tailwind.config.js    # Tailwind CSS configuration
+|-- backend/
+|   |-- app/
+|   |   |-- core/              # Auth dependencies and security helpers
+|   |   |-- routers/           # FastAPI routers
+|   |   |-- schemas/           # Pydantic request/response schemas
+|   |   |-- services/          # Detection, scan storage, 3D, reports, validation
+|   |   |-- config.py          # Backend settings loaded from backend/.env
+|   |   `-- main.py            # FastAPI app entry point
+|   |-- tests/                 # Backend unit tests
+|   |-- best.pt                # YOLO model weights
+|   |-- requirements.txt
+|   `-- wsgi.py
+|-- public/
+|   `-- models/                # Static 3D model assets used by the frontend
+|-- src/
+|   |-- api/                   # Axios client, services, and API types
+|   |-- components/            # Auth, layout, and reusable UI components
+|   |-- context/               # Auth context
+|   |-- data/                  # Mock data and navigation config
+|   |-- hooks/                 # API/service hooks
+|   |-- pages/                 # Public and dashboard pages
+|   |-- types/                 # Shared frontend types
+|   `-- utils/                 # Frontend utilities
+|-- .env.example               # Frontend environment template
+|-- package.json
+|-- tailwind.config.js
+|-- tsconfig*.json
+`-- vite.config.ts
 ```
 
-## 🔧 Configuration
+## Prerequisites
 
-### Environment Variables
+- Node.js 18 or newer
+- npm 9 or newer
+- Python 3.12 recommended
+- Git
 
-Create a `.env.local` file with the following variables:
+For real detection, keep the YOLO weights file available at `backend/best.pt` or configure `YOLO_MODEL_PATH` in `backend/.env`.
+
+## Frontend Setup
+
+```bash
+npm install
+copy .env.example .env.local
+npm run dev
+```
+
+The frontend runs at:
+
+```text
+http://localhost:5173
+```
+
+The default frontend API base URL is:
+
+```text
+http://localhost:8000/api/v1
+```
+
+Change it in `.env.local` with:
 
 ```env
-# Backend API
 VITE_API_BASE_URL=http://localhost:8000/api/v1
-
-# Optional: Other runtime configs
-VITE_APP_TITLE=NeuroScan AI
 ```
 
-See [.env.example](.env.example) for all available options.
-
-### API Documentation
-
-For detailed API endpoint documentation, see [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
-
-## 🏗️ Architecture
-
-### Tech Stack
-
-- **Frontend Framework**: React 18.3
-- **Language**: TypeScript 5.6
-- **Build Tool**: Vite 6.0
-- **Styling**: Tailwind CSS 3.4
-- **Routing**: React Router v6
-- **HTTP Client**: Axios 1.13
-- **Charts**: Recharts 2.13
-- **Icons**: React Icons 5.6
-
-### Key Patterns
-
-- **Custom Hooks**: `useApi`, `useServices` for reusable logic
-- **API Services**: Domain-specific services (authService, scanService, etc.)
-- **Protected Routes**: Role-based access control with ProtectedRoute wrapper
-- **Context API**: Global auth state management
-- **Mock Fallback**: Graceful degradation to mock data when API unavailable
-
-## 👥 User Roles
-
-- **Super Admin**: Full platform access — patient management, model training, system settings
-- **Radiologist**: MRI upload, scan review, patient management
-- **Researcher**: Model evaluation, metrics analysis, report generation
-
-## 📦 Dependencies
-
-### Production
-- `react`: UI library
-- `react-dom`: DOM rendering
-- `react-router-dom`: Client-side routing
-- `axios`: HTTP client
-- `recharts`: Chart visualizations
-- `react-icons`: Icon library (Heroicons)
-- `tailwindcss`: Utility-first CSS framework
-
-### Development
-- `typescript`: Type safety
-- `vite`: Fast build tool
-- `@vitejs/plugin-react`: React integration for Vite
-- `tailwindcss`: CSS generation
-- `autoprefixer`: CSS vendor prefixes
-
-## 🚢 Deployment
-
-### GitHub Pages
+## Backend Setup
 
 ```bash
-# Build the project
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+The backend runs at:
+
+```text
+http://localhost:8000
+```
+
+Interactive API docs are available at:
+
+```text
+http://localhost:8000/docs
+```
+
+## Backend Environment Variables
+
+Backend settings are loaded from `backend/.env`. Start from `backend/.env.example`.
+
+Important variables:
+
+```env
+APP_ENV=development
+DEBUG=true
+API_PREFIX=/api/v1
+JWT_SECRET_KEY=change-this-secret
+YOLO_MODEL_PATH=best.pt
+YOLO_CONFIDENCE_THRESHOLD=0.25
+YOLO_IMAGE_SIZE=640
+YOLO_DEVICE=
+YOLO_HALF_PRECISION=false
+YOLO_WARMUP_ENABLED=true
+EXPLAINABILITY_MAX_DIMENSION=768
+SEGMENTATION_MODEL_PATH=models/segmentation_3d.pt
+GEMINI_API_KEY=
+```
+
+Use a strong `JWT_SECRET_KEY` outside local development. Do not commit real `.env` files or API keys.
+
+## Available Frontend Routes
+
+- `/` - Landing page
+- `/login` - Sign in
+- `/access-denied` - Authorization fallback
+- `/dashboard` - Overview
+- `/dashboard/upload` - Upload MRI
+- `/dashboard/scan-logs` - Scan history and review
+- `/dashboard/training` - Model training page
+- `/dashboard/datasets` - Dataset manager
+- `/dashboard/metrics` - Evaluation metrics
+- `/dashboard/reports` - Reports
+- `/dashboard/patients` - Patient records
+- `/dashboard/users` - User management
+- `/dashboard/settings` - System settings
+- `/dashboard/profile` - Profile settings
+
+## Roles
+
+- `super_admin` - Full dashboard, model, user, patient, and settings access
+- `radiologist` - Uploads, scan review, reports, and dashboard access
+- `researcher` - Dashboard, scan logs, reports, and metrics access
+
+When the backend is unavailable, the frontend can fall back to mock users from `src/data/mockData.ts` for local UI testing.
+
+Example mock credentials:
+
+```text
+admin@neuroscan.ai / admin123
+radiologist@neuroscan.ai / radio123
+researcher@neuroscan.ai / research123
+```
+
+## Backend API Areas
+
+All API routes are mounted under `/api/v1` by default.
+
+- `/auth` - login, logout, current user, refresh, password flows
+- `/dashboard` - stats, weekly activity, tumor distribution
+- `/scans` - upload, list, detection, orientation review, 3D visualization, generated artifacts
+- `/reports` - report list, generation, status, download, deletion
+- `/patients` - patient records, notes, scan history, export
+- `/users` - admin user management
+- `/notifications` - notification list, unread count, read state, deletion
+- `/settings` - system settings and system info
+
+## Scripts
+
+```bash
+npm run dev      # Start Vite development server
+npm run build    # Type-check and build frontend
+npm run preview  # Preview production frontend build
+```
+
+Backend tests:
+
+```bash
+cd backend
+python -m pytest
+```
+
+## GitHub Readiness Notes
+
+The repository should track source code, config templates, package manifests, model/static assets that are intentionally part of the project, and README files.
+
+The following should stay untracked:
+
+- `node_modules/`
+- `dist/`
+- `.venv/` and other virtual environments
+- `.env`, `.env.local`, `backend/.env`
+- Python cache files
+- pytest cache/temp files
+- backend runtime database files
+- generated scan media, report files, visualization JSON, and uploaded patient images
+- local Codex/tool scratch folders
+- non-README Markdown notes, because `.gitignore` is configured to ignore `*.md` except README files
+
+## Deployment Notes
+
+Frontend deployment can target any static host after:
+
+```bash
 npm run build
-
-# The 'dist' folder is ready for deployment
-# Push to GitHub Pages or upload to any static host
 ```
 
-### Vercel
+Backend deployment should run the FastAPI app with production environment variables, a strong JWT secret, proper CORS restrictions, and persistent storage for any runtime data that should survive restarts.
 
-```bash
-# Install Vercel CLI
-npm install -g vercel
+No GitHub Actions workflows are currently required for this project.
 
-# Deploy
-vercel
-```
+## License
 
-### Netlify
-
-```bash
-# Connect your GitHub repo to Netlify
-# It will auto-build and deploy on push to main
-```
-
-### Docker
-
-```dockerfile
-# Dockerfile
-FROM node:18-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY . .
-RUN npm run build
-EXPOSE 5173
-CMD ["npm", "run", "preview"]
-```
-
-```bash
-# Build and run
-docker build -t neuroscan-ai .
-docker run -p 5173:5173 neuroscan-ai
-```
-
-## 🔄 CI/CD
-
-This project includes GitHub Actions workflows for:
-- **Testing & Linting**: Run on every pull request
-- **Build Verification**: Ensure production build succeeds
-- **Automated Deployment**: Deploy to production on merge to main
-
-See `.github/workflows/` for workflow definitions.
-
-## 📝 Development Workflow
-
-```bash
-# 1. Create a feature branch
-git checkout -b feature/my-feature
-
-# 2. Make changes and commit
-git add .
-git commit -m "feat: add new feature"
-
-# 3. Push and create a pull request
-git push origin feature/my-feature
-
-# 4. After approval, merge to main
-# (CI/CD will auto-deploy to production)
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License — see the LICENSE file for details.
-
-## 📞 Support
-
-For issues, questions, or suggestions:
-- **Issues**: [GitHub Issues](https://github.com/yourusername/neuroscan-ai/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/neuroscan-ai/discussions)
-- **Email**: support@neuroscan-ai.example.com
-
-## 🎯 Roadmap
-
-- [ ] WebSocket support for real-time training updates
-- [ ] Advanced filtering and export options
-- [ ] Training job scheduling and queue management
-- [ ] Multi-model ensemble predictions
-- [ ] Patient outcome tracking and analytics
-- [ ] Integration with DICOM servers
-- [ ] Mobile app (React Native)
-
-## 👨‍💻 Authors
-
-- **Development Team** - NeuroScan AI Project
-
-## 🙏 Acknowledgments
-
-- YOLOv8 by Ultralytics
-- React and TypeScript communities
-- Tailwind CSS team
-- Recharts contributors
+This project is licensed under the MIT License. See `LICENSE` for details.

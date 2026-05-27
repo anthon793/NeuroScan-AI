@@ -7,10 +7,22 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+node_modules/
+dist/
+dist-ssr/
 *.local
+
+# Local tool/runtime state
+.codex_tmp/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+pytest-cache-files-*/
+.mypy_cache/
+.ruff_cache/
 
 # Editor directories and files
 .vscode/*
@@ -27,10 +39,20 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+backend/.env
 
 # Build output
 /build
 /coverage
+
+# Backend runtime data and generated outputs
+backend/data/
+backend/media/
+backend/.codex_tmp/
+
+# Keep empty runtime folders documentable if needed.
+!backend/data/.gitkeep
+!backend/media/.gitkeep
 
 # IDE
 *.swp
