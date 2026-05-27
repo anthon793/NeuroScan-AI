@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────
 
 import apiClient, { setToken, setRefreshToken, clearTokens } from '../client';
+import { AxiosError } from 'axios';
 import type {
   ApiResponse,
   LoginRequest,
@@ -22,14 +23,22 @@ const authService = {
    * Returns JWT tokens + user profile.
    */
   async login(payload: LoginRequest): Promise<LoginResponse> {
-    const { data } = await apiClient.post<ApiResponse<LoginResponse>>(
-      `${AUTH}/login`,
-      payload,
-    );
-    // Persist tokens
-    setToken(data.data.token);
-    setRefreshToken(data.data.refreshToken);
-    return data.data;
+    try {
+      const { data } = await apiClient.post<ApiResponse<LoginResponse>>(
+        `${AUTH}/login`,
+        payload,
+      );
+      // Persist tokens
+      setToken(data.data.token);
+      setRefreshToken(data.data.refreshToken);
+      return data.data;
+    } catch (error) {
+      const axiosError = error as AxiosError;
+      if (axiosError.response) {
+        throw error;
+      }
+      throw error;
+    }
   },
 
   /**

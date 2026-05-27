@@ -17,6 +17,46 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000
 const TOKEN_KEY = 'neuroscan_token';
 const REFRESH_TOKEN_KEY = 'neuroscan_refresh_token';
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+
+const toSnake = (key: string): string =>
+  key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+const toCamel = (key: string): string =>
+  key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
+const convertKeysToSnakeCase = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(convertKeysToSnakeCase);
+  }
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {};
+    Object.entries(value).forEach(([k, v]) => {
+      out[toSnake(k)] = convertKeysToSnakeCase(v);
+    });
+    return out;
+  }
+  return value;
+};
+
+const convertKeysToCamelCase = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(convertKeysToCamelCase);
+  }
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {};
+    Object.entries(value).forEach(([k, v]) => {
+      out[toCamel(k)] = convertKeysToCamelCase(v);
+    });
+    return out;
+  }
+  return value;
+};
+
 // ─── Client Instance ─────────────────────────────────────
 
 const apiClient = axios.create({
@@ -55,6 +95,17 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    if (config.params && isPlainObject(config.params)) {
+      config.params = convertKeysToSnakeCase(config.params) as Record<string, unknown>;
+    }
+
+    const contentType = String(config.headers?.['Content-Type'] || config.headers?.['content-type'] || '');
+    const isMultipart = contentType.includes('multipart/form-data') || config.data instanceof FormData;
+    if (config.data && !isMultipart && isPlainObject(config.data)) {
+      config.data = convertKeysToSnakeCase(config.data);
+    }
+
     return config;
   },
   (error: AxiosError) => Promise.reject(error),
@@ -80,14 +131,20 @@ const processQueue = (error: AxiosError | null, token: string | null = null) => 
 };
 
 apiClient.interceptors.response.use(
-  (response: AxiosResponse) => response,
+  (response: AxiosResponse) => {
+    response.data = convertKeysToCamelCase(response.data);
+    return response;
+  },
   async (error: AxiosError<ApiResponse>) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & {
       _retry?: boolean;
     };
+    const requestUrl = String(originalRequest?.url || '');
+    const isAuthLoginRequest = requestUrl.includes('/auth/login');
+    const isAuthRefreshRequest = requestUrl.includes('/auth/refresh');
 
     // If 401 and we haven't retried yet, attempt token refresh
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthLoginRequest && !isAuthRefreshRequest) {
       if (isRefreshing) {
         // Queue this request until the token is refreshed
         return new Promise<AxiosResponse>((resolve, reject) => {
@@ -110,12 +167,13 @@ apiClient.interceptors.response.use(
         const refreshToken = getRefreshToken();
         if (!refreshToken) throw new Error('No refresh token');
 
-        const { data } = await axios.post<ApiResponse<RefreshTokenResponse>>(
+        const { data } = await axios.post<ApiResponse<{ token: string; refresh_token: string }>>(
           `${API_BASE_URL}/auth/refresh`,
-          { refreshToken },
+          { refresh_token: refreshToken },
         );
 
-        const { token: newToken, refreshToken: newRefresh } = data.data;
+        const newToken = data.data.token;
+        const newRefresh = data.data.refresh_token;
         setToken(newToken);
         setRefreshToken(newRefresh);
 

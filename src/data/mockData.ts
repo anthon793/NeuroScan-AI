@@ -5,6 +5,7 @@ import {
   HiOutlineCircleStack,
   HiOutlineChartBar,
   HiOutlineDocumentText,
+  HiOutlineTableCells,
   HiOutlineUserGroup,
   HiOutlineFolderOpen,
   HiOutlineCog6Tooth,
@@ -23,11 +24,11 @@ import type {
 export const mockUsers: User[] = [
   {
     id: 'usr-001',
-    name: 'Dr. Alexander Reid',
+    name: 'DR. Ameh',
     email: 'admin@neuroscan.ai',
     password: 'admin123',
     role: 'super_admin',
-    avatar: 'AR',
+    avatar: 'DA',
     department: 'Neurology & AI Research',
     isActive: true,
     lastLogin: '2026-02-26T08:30:00Z',
@@ -111,9 +112,15 @@ export const navigationItems: NavItem[] = [
     roles: ['super_admin', 'researcher'],
   },
   {
+    path: '/dashboard/scan-logs',
+    label: 'Scan Logs',
+    icon: HiOutlineDocumentText,
+    roles: ['super_admin', 'radiologist', 'researcher'],
+  },
+  {
     path: '/dashboard/reports',
     label: 'Reports',
-    icon: HiOutlineDocumentText,
+    icon: HiOutlineTableCells,
     roles: ['super_admin', 'radiologist', 'researcher'],
   },
   {
@@ -192,7 +199,7 @@ export const mockScans: MRIScan[] = [
     status: 'processing',
     tumorDetected: false,
     confidence: 0,
-    uploadedBy: 'Dr. Alexander Reid',
+    uploadedBy: 'DR. Ameh',
   },
   {
     id: 'MRI-2026-006',
@@ -224,7 +231,7 @@ export const mockScans: MRIScan[] = [
     status: 'pending',
     tumorDetected: false,
     confidence: 0,
-    uploadedBy: 'Dr. Alexander Reid',
+    uploadedBy: 'DR. Ameh',
   },
 ];
 
@@ -342,7 +349,7 @@ export const mockReports: Report[] = [
     title: 'Weekly Detection Summary',
     type: 'detection',
     date: '2026-02-26',
-    generatedBy: 'Dr. Alexander Reid',
+    generatedBy: 'DR. Ameh',
     size: '2.4 MB',
   },
   {

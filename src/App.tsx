@@ -10,12 +10,14 @@ import Login from './pages/Login';
 import AccessDenied from './pages/AccessDenied';
 import Overview from './pages/dashboard/Overview';
 import UploadMRI from './pages/dashboard/UploadMRI';
+import ScanLogs from './pages/dashboard/ScanLogs';
 import ModelTraining from './pages/dashboard/ModelTraining';
 import DatasetManager from './pages/dashboard/DatasetManager';
 import EvaluationMetrics from './pages/dashboard/EvaluationMetrics';
 import Reports from './pages/dashboard/Reports';
 import UserManagement from './pages/dashboard/UserManagement';
 import SystemSettings from './pages/dashboard/SystemSettings';
+import ProfileSettings from './pages/dashboard/ProfileSettings';
 import PatientRecords from './pages/dashboard/PatientRecords';
 
 const App: React.FC = () => {
@@ -53,6 +55,16 @@ const App: React.FC = () => {
               element={
                 <ProtectedRoute allowedRoles={['super_admin', 'radiologist']}>
                   <UploadMRI />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Scan Logs — All authenticated users */}
+            <Route
+              path="scan-logs"
+              element={
+                <ProtectedRoute allowedRoles={['super_admin', 'radiologist', 'researcher']}>
+                  <ScanLogs />
                 </ProtectedRoute>
               }
             />
@@ -123,6 +135,16 @@ const App: React.FC = () => {
               element={
                 <ProtectedRoute allowedRoles={['super_admin']}>
                   <SystemSettings />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Profile Settings — All authenticated users */}
+            <Route
+              path="profile"
+              element={
+                <ProtectedRoute>
+                  <ProfileSettings />
                 </ProtectedRoute>
               }
             />

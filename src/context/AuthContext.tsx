@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { AxiosError } from 'axios';
 import type { User, UserRole } from '../types';
 import { mockUsers } from '../data/mockData';
 import { authService } from '../api';
-import { setToken, setRefreshToken, clearTokens } from '../api/client';
+import { getToken, getRefreshToken, setToken, setRefreshToken, clearTokens } from '../api/client';
 
 // ─── Context Shape ───────────────────────────────────────
 interface AuthContextType {
@@ -12,6 +13,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   hasRole: (...roles: UserRole[]) => boolean;
+  updateUser: (updates: Partial<Pick<User, 'name' | 'email' | 'avatar' | 'department'>>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,12 +29,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Restore session on mount
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
+    const storedToken = getToken();
+    const storedRefreshToken = getRefreshToken();
+
     if (stored) {
       try {
         const parsed = JSON.parse(stored) as User;
-        setUser(parsed);
+        if (storedToken) {
+          setUser(parsed);
+          if (storedRefreshToken) {
+            setRefreshToken(storedRefreshToken);
+          }
+        } else {
+          // A cached mock session without backend tokens cannot call the API safely.
+          localStorage.removeItem(STORAGE_KEY);
+          clearTokens();
+        }
       } catch {
         localStorage.removeItem(STORAGE_KEY);
+        clearTokens();
       }
     }
     setIsLoading(false);
@@ -60,7 +75,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(sessionUser);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionUser));
         return { success: true };
-      } catch {
+      } catch (error) {
+        if (error instanceof AxiosError && error.response) {
+          const status = error.response.status;
+          const detail = error.response.data?.detail;
+
+          if (status === 401) {
+            return { success: false, error: 'Incorrect email or password.' };
+          }
+
+          if (status === 403) {
+            return { success: false, error: typeof detail === 'string' ? detail : 'Your account is not allowed to sign in.' };
+          }
+
+          return {
+            success: false,
+            error: typeof detail === 'string' ? detail : 'Unable to sign in right now. Please try again.',
+          };
+        }
+
         // Fallback to mock data if backend is unavailable
         await new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -100,6 +133,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [user]
   );
 
+  const updateUser = useCallback((updates: Partial<Pick<User, 'name' | 'email' | 'avatar' | 'department'>>) => {
+    setUser((current) => {
+      if (!current) return current;
+      const updatedUser = { ...current, ...updates };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+      return updatedUser;
+    });
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -109,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         logout,
         hasRole,
+        updateUser,
       }}
     >
       {children}

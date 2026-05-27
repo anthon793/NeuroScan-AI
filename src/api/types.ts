@@ -91,9 +91,12 @@ export interface DashboardStats {
   totalScans: number;
   tumorsDetected: number;
   avgConfidence: number;
+  modelMap50?: number;
   activeModels: number;
   pendingReviews: number;
   totalPatients: number;
+  scansToday?: number;
+  weeklyUploaded?: number;
 }
 
 export interface WeeklyActivityParams {
@@ -103,6 +106,7 @@ export interface WeeklyActivityParams {
 
 export interface WeeklyActivityPoint {
   day: string;
+  date: string;
   scans: number;
   detections: number;
 }
@@ -129,15 +133,45 @@ export interface ScanRecord {
   patientId: string;
   patientName: string;
   date: string;
+  createdAt?: string;
+  updatedAt?: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
   tumorDetected: boolean;
   confidence: number;
   tumorType?: string;
   location?: string;
+  boundingBox?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
   uploadedBy: string;
   imageUrl?: string;
   annotatedImageUrl?: string;
+  orientation?: ScanOrientation;
+  orientationConfidence?: number;
+  orientationCertain?: boolean;
+  predictedOrientation?: ScanOrientation;
+  predictedOrientationConfidence?: number;
+  predictedOrientationCertain?: boolean;
+  orientationReviewed?: boolean;
+  orientationReviewedBy?: string | null;
+  orientationReviewedAt?: string | null;
+  orientationWasCorrected?: boolean;
+  spacingXyz?: [number, number, number];
+  originXyz?: [number, number, number];
+  volumeShape?: [number, number, number] | null;
+  sliceIndex?: number | null;
+  tumorCenter3d?: [number, number, number] | null;
+  tumorPoints3d?: [number, number, number][] | null;
+  nlpInterpretation?: string;
+  explanationImageUrl?: string;
+  explanationMimeType?: string;
+  explanationSummary?: Record<string, unknown> | null;
 }
+
+export type ScanOrientation = 'axial' | 'sagittal' | 'coronal';
 
 export interface UploadScanRequest {
   patientId: string;
@@ -148,11 +182,30 @@ export interface UploadScanResponse {
   scanId: string;
   status: 'pending';
   uploadedAt: string;
+  orientation?: ScanOrientation;
+  orientationConfidence?: number;
+  orientationCertain?: boolean;
+  predictedOrientation?: ScanOrientation;
+  predictedOrientationConfidence?: number;
+  predictedOrientationCertain?: boolean;
+  metadataReady?: boolean;
 }
 
 export interface DetectionRequest {
   scanId: string;
   modelId?: string; // which model version to use
+  orientation?: ScanOrientation;
+}
+
+export interface Generate3DRequest {
+  imageId: string;
+  boundingBox?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  force?: boolean;
 }
 
 export interface DetectionResult {
@@ -160,6 +213,17 @@ export interface DetectionResult {
   tumorDetected: boolean;
   confidence: number;
   tumorType: string;
+  reviewRecommended?: boolean;
+  topPredictions?: Array<{
+    tumorType: string;
+    confidence: number;
+    boundingBox: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+  }>;
   location: string;
   boundingBox: {
     x: number;
@@ -167,9 +231,134 @@ export interface DetectionResult {
     width: number;
     height: number;
   };
+  imageSize?: {
+    width: number;
+    height: number;
+  };
   processingTime: number; // milliseconds
   modelVersion: string;
   annotatedImageUrl: string;
+  orientation?: ScanOrientation;
+  orientationConfidence?: number;
+  orientationCertain?: boolean;
+  predictedOrientation?: ScanOrientation;
+  predictedOrientationConfidence?: number;
+  predictedOrientationCertain?: boolean;
+  orientationReviewed?: boolean;
+  orientationReviewedBy?: string | null;
+  orientationReviewedAt?: string | null;
+  orientationWasCorrected?: boolean;
+  explanationImageUrl?: string;
+  explanationMimeType?: string;
+  explanationSummary?: Record<string, unknown> | null;
+  sliceIndex?: number | null;
+  tumorCenter3d?: [number, number, number] | null;
+  tumorPoints3d?: [number, number, number][] | null;
+  nlpInterpretation?: string;
+}
+
+export interface ReconstructionPayload {
+  scanId: string;
+  orientation: ScanOrientation;
+  orientationConfidence?: number | null;
+  orientationCertain?: boolean | null;
+  predictedOrientation?: ScanOrientation | null;
+  predictedOrientationConfidence?: number | null;
+  predictedOrientationCertain?: boolean | null;
+  orientationReviewed?: boolean | null;
+  orientationReviewedBy?: string | null;
+  orientationReviewedAt?: string | null;
+  orientationWasCorrected?: boolean | null;
+  spacingXyz: [number, number, number];
+  originXyz: [number, number, number];
+  volumeShape?: [number, number, number] | null;
+  sliceIndex?: number | null;
+  tumorDetected: boolean;
+  tumorCenter3d?: [number, number, number] | null;
+  tumorPoints3d?: [number, number, number][];
+  boundingBox?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+}
+
+export interface MeshPayload {
+  format: 'indexed-triangles';
+  vertices: [number, number, number][];
+  faces: [number, number, number][];
+}
+
+export interface Visualization3DPayload {
+  scanId?: string;
+  scan_id?: string;
+  cached?: boolean;
+  processingTimeMs?: number;
+  processing_time_ms?: number;
+  segmentationModel?: string;
+  segmentation_model?: string;
+  segmentationConfidence?: number;
+  segmentation_confidence?: number;
+  clinicalValid?: boolean;
+  clinical_valid?: boolean;
+  mode?: 'volumetric-3d' | 'jpg-2.5d' | 'realistic-3d-mapped';
+  warning?: string | null;
+  spacingXyz?: [number, number, number];
+  spacing_xyz?: [number, number, number];
+  originXyz?: [number, number, number];
+  origin_xyz?: [number, number, number];
+  volumeShape?: [number, number, number];
+  volume_shape?: [number, number, number];
+  tumorDetected?: boolean;
+  tumor_detected?: boolean;
+  tumorCenter3d?: [number, number, number] | null;
+  tumor_center_3d?: [number, number, number] | null;
+  tumorVoxelCount?: number;
+  tumor_voxel_count?: number;
+  mesh?: MeshPayload;
+  previewSlices?: string[];
+  preview_slices?: string[];
+
+  // NEW: Realistic brain model rendering
+  brainModel?: {
+    format: string;
+    vertices: number[][];
+    faces: number[][];
+    metadata?: Record<string, any>;
+  };
+  brain_model?: {
+    format: string;
+    vertices: number[][];
+    faces: number[][];
+    metadata?: Record<string, any>;
+  };
+  tumorMesh?: {
+    format: string;
+    vertices: number[][];
+    faces: number[][];
+  };
+  tumor_mesh?: {
+    format: string;
+    vertices: number[][];
+    faces: number[][];
+  };
+  tumor_vertex_count?: number;
+  tumor_face_count?: number;
+  bounding_box?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  image_dimensions?: {
+    width: number;
+    height: number;
+  };
+  model_type?: string;
+  coordinate_system?: string;
+  pipelineVersion?: string;
+  pipeline_version?: string;
 }
 
 // ─── Training ────────────────────────────────────────────
