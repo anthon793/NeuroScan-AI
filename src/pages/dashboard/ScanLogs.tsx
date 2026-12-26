@@ -66,7 +66,7 @@ const ScanLogs: React.FC = () => {
   const scanRowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
   const visualizationCacheRef = useRef<Record<string, Visualization3DPayload>>({});
   const visualizationRequestRef = useRef<Record<string, Promise<Visualization3DPayload> | null>>({});
-  const reportModelLabel = 'YOLOv8m + CBAM + BiFPN';
+  const reportModelLabel = 'YOLOv8m + CBAM + Refinement Block';
 
   const loadLogs = useCallback(async () => {
     try {

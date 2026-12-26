@@ -12,7 +12,7 @@ import type { ScanRecord } from '../../api/types';
 import Modal from '../../components/ui/Modal';
 
 const Reports: React.FC = () => {
-  const reportModelLabel = 'YOLOv8m + CBAM + BiFPN';
+  const reportModelLabel = 'YOLOv8m + CBAM + Refinement block';
 
   const getLocalDateInputValue = (): string => {
     const now = new Date();
