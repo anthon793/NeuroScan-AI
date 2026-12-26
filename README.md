@@ -1,256 +1,96 @@
 # NeuroScan AI
 
-NeuroScan AI is a full-stack brain MRI analysis platform for uploading scans, running tumor detection, reviewing model output, generating reports, and managing clinical dashboard workflows.
+NeuroScan AI is a web application for reviewing brain MRI scans and documenting model findings. Users can upload scans, inspect regions flagged by a YOLO tumor detection model, and generate PDF reports. The dashboard tracks scan volume, detection categories, and pending reviews.
 
-The project currently includes a React + TypeScript frontend and a FastAPI backend with YOLO-based MRI detection, explainability output, orientation handling, 3D visualization support, patient records, reports, users, notifications, and system settings.
+> **Intended use**
+> Treat model predictions and visualizations as aids for review. They do not establish a diagnosis. Use de-identified sample data for local development.
 
-## Features
+## Scan review workflow
 
-- Brain MRI upload and scan review workflow
-- YOLO-powered tumor detection using `backend/best.pt`
-- Detection confidence, tumor type, bounding box, annotated image, and review recommendations
-- Explainability artifacts for detection review
-- 3D visualization and reconstruction endpoints for scan/tumor context
-- Patient records with scan history and notes
-- Report generation and report download endpoints
-- Role-based access for Super Admin, Radiologist, and Researcher users
-- Dashboard analytics for scan totals, tumor distribution, weekly activity, and pending reviews
-- Auth flow with JWT tokens, refresh tokens, protected routes, and mock-login fallback when the API is unavailable
-- Admin tools for users and system settings
+1. **Upload a scan.** Submit an MRI image and check its orientation.
+2. **Review detections.** Inspect the annotated image, bounding boxes, predicted tumor types, and confidence scores. Explore the available explanation images and 3D views.
+3. **Document findings.** Generate a PDF report, preview it in the dashboard, and download a copy.
 
-## Tech Stack
+## Local setup
 
-### Frontend
+Use Node.js 22.13 or later, npm, and Python 3.12. The following commands use PowerShell. Open two terminals at the project root, one for each service. The setup commands preserve existing environment files.
 
-- React 18
-- TypeScript
-- Vite
-- Tailwind CSS
-- React Router
-- Axios
-- Recharts
-- React Icons
-- Three.js / VTK.js for 3D views
-- PDF.js for report previews
+### 1. Start the API
 
-### Backend
-
-- FastAPI
-- Pydantic / Pydantic Settings
-- Uvicorn
-- Python Jose / Passlib
-- Ultralytics YOLO
-- Pillow, NumPy, SciPy, scikit-image
-- pydicom and nibabel for medical imaging metadata
-- ReportLab for PDF report generation
-- Google GenAI integration hooks for optional narrative assistance
-
-## Project Structure
-
-```text
-neuroscan-ai/
-|-- backend/
-|   |-- app/
-|   |   |-- core/              # Auth dependencies and security helpers
-|   |   |-- routers/           # FastAPI routers
-|   |   |-- schemas/           # Pydantic request/response schemas
-|   |   |-- services/          # Detection, scan storage, 3D, reports, validation
-|   |   |-- config.py          # Backend settings loaded from backend/.env
-|   |   `-- main.py            # FastAPI app entry point
-|   |-- tests/                 # Backend unit tests
-|   |-- best.pt                # YOLO model weights
-|   |-- requirements.txt
-|   `-- wsgi.py
-|-- public/
-|   `-- models/                # Static 3D model assets used by the frontend
-|-- src/
-|   |-- api/                   # Axios client, services, and API types
-|   |-- components/            # Auth, layout, and reusable UI components
-|   |-- context/               # Auth context
-|   |-- data/                  # Mock data and navigation config
-|   |-- hooks/                 # API/service hooks
-|   |-- pages/                 # Public and dashboard pages
-|   |-- types/                 # Shared frontend types
-|   `-- utils/                 # Frontend utilities
-|-- .env.example               # Frontend environment template
-|-- package.json
-|-- tailwind.config.js
-|-- tsconfig*.json
-`-- vite.config.ts
+```powershell
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-## Prerequisites
+Open [the API root](http://localhost:8000/) to confirm that the server is running. The [interactive API documentation](http://localhost:8000/docs) lists endpoints, request schemas, and response examples.
 
-- Node.js 18 or newer
-- npm 9 or newer
-- Python 3.12 recommended
-- Git
+### 2. Start the web application
 
-For real detection, keep the YOLO weights file available at `backend/best.pt` or configure `YOLO_MODEL_PATH` in `backend/.env`.
+In the second terminal, run the following commands from the project root.
 
-## Frontend Setup
-
-```bash
-npm install
-copy .env.example .env.local
+```powershell
+npm ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 npm run dev
 ```
 
-The frontend runs at:
+Open [the sign-in page](http://localhost:5173/login). To try the scan review workflow, use the local radiologist account with `radiologist@neuroscan.ai` and password `radio123`.
 
-```text
-http://localhost:5173
-```
+If the API is unavailable, the frontend can use [mock accounts](src/data/mockData.ts) for interface testing. A mock session cannot authorize API requests. Once the API is running, sign out and sign back in.
 
-The default frontend API base URL is:
+## Dashboard access
 
-```text
-http://localhost:8000/api/v1
-```
+All three roles can view the dashboard, scan logs, reports, and their own profile. Additional pages depend on the signed-in user's role.
 
-Change it in `.env.local` with:
+| Role | Additional pages |
+| --- | --- |
+| Radiologist | Scan upload |
+| Researcher | Evaluation metrics |
+| Super administrator | Scan upload, evaluation metrics, training, datasets, patient records, user management, and system settings |
 
-```env
-VITE_API_BASE_URL=http://localhost:8000/api/v1
-```
+## Configuration
 
-## Backend Setup
+The frontend reads `.env.local` at the project root. The API reads `backend/.env`. See the [frontend template](.env.example) and [backend template](backend/.env.example) for all available settings. Restart the affected service after editing its environment file.
 
-```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
+| Setting | Purpose |
+| --- | --- |
+| `VITE_API_BASE_URL` | Frontend API address. Defaults to `http://localhost:8000/api/v1`. |
+| `API_PREFIX` | Backend route prefix. Keep the default `/api/v1` in sync with the frontend address. |
+| `JWT_SECRET_KEY` | Secret used to sign authentication tokens. Replace the template value with a private, randomly generated secret. |
+| `YOLO_MODEL_PATH` | Path to the detection weights. The default `best.pt` resolves to `backend/best.pt`. |
+| `YOLO_CONFIDENCE_THRESHOLD` | Minimum confidence for detections. Defaults to `0.25`. |
+| `SEGMENTATION_MODEL_PATH` | Path to the 3D segmentation weights. Defaults to `models/segmentation_3d.pt` relative to `backend/`. |
+| `GEMINI_API_KEY` | Optional server-side key for report narrative assistance. |
 
-The backend runs at:
+Keep secrets in the backend environment. Vite exposes variables prefixed with `VITE_` to the browser.
 
-```text
-http://localhost:8000
-```
+## Architecture
 
-Interactive API docs are available at:
+| Component | Implementation |
+| --- | --- |
+| [Web application](src/) | React, TypeScript, Vite, and Tailwind CSS |
+| [API client](src/api/) | Axios services and TypeScript definitions |
+| [API routes](backend/app/routers/) | FastAPI endpoints for authentication, scans, reports, patients, analytics, notifications, and administration |
+| [Backend services](backend/app/services/) | Ultralytics YOLO for detection, NumPy and SciPy for image processing, and ReportLab for PDF generation |
+| [API schemas](backend/app/schemas/) | Pydantic request and response models |
 
-```text
-http://localhost:8000/docs
-```
+## Development commands
 
-## Backend Environment Variables
+| Command | Working directory | Purpose |
+| --- | --- | --- |
+| `npm run build` | Project root | Type-check the frontend and build static assets in `dist/`. |
+| `npm run preview` | Project root | Preview the latest frontend build locally. |
+| `.\.venv\Scripts\python.exe -m pytest` | `backend/` | Run the backend test suite. |
 
-Backend settings are loaded from `backend/.env`. Start from `backend/.env.example`.
+## Deployment considerations
 
-Important variables:
+Serve the contents of `dist/` from a static host configured to route dashboard URLs to `index.html`. Set `VITE_API_BASE_URL` before building so the browser connects to the deployed API.
 
-```env
-APP_ENV=development
-DEBUG=true
-API_PREFIX=/api/v1
-JWT_SECRET_KEY=change-this-secret
-YOLO_MODEL_PATH=best.pt
-YOLO_CONFIDENCE_THRESHOLD=0.25
-YOLO_IMAGE_SIZE=640
-YOLO_DEVICE=
-YOLO_HALF_PRECISION=false
-YOLO_WARMUP_ENABLED=true
-EXPLAINABILITY_MAX_DIMENSION=768
-SEGMENTATION_MODEL_PATH=models/segmentation_3d.pt
-GEMINI_API_KEY=
-```
-
-Use a strong `JWT_SECRET_KEY` outside local development. Do not commit real `.env` files or API keys.
-
-## Available Frontend Routes
-
-- `/` - Landing page
-- `/login` - Sign in
-- `/access-denied` - Authorization fallback
-- `/dashboard` - Overview
-- `/dashboard/upload` - Upload MRI
-- `/dashboard/scan-logs` - Scan history and review
-- `/dashboard/training` - Model training page
-- `/dashboard/datasets` - Dataset manager
-- `/dashboard/metrics` - Evaluation metrics
-- `/dashboard/reports` - Reports
-- `/dashboard/patients` - Patient records
-- `/dashboard/users` - User management
-- `/dashboard/settings` - System settings
-- `/dashboard/profile` - Profile settings
-
-## Roles
-
-- `super_admin` - Full dashboard, model, user, patient, and settings access
-- `radiologist` - Uploads, scan review, reports, and dashboard access
-- `researcher` - Dashboard, scan logs, reports, and metrics access
-
-When the backend is unavailable, the frontend can fall back to mock users from `src/data/mockData.ts` for local UI testing.
-
-Example mock credentials:
-
-```text
-admin@neuroscan.ai / admin123
-radiologist@neuroscan.ai / radio123
-researcher@neuroscan.ai / research123
-```
-
-## Backend API Areas
-
-All API routes are mounted under `/api/v1` by default.
-
-- `/auth` - login, logout, current user, refresh, password flows
-- `/dashboard` - stats, weekly activity, tumor distribution
-- `/scans` - upload, list, detection, orientation review, 3D visualization, generated artifacts
-- `/reports` - report list, generation, status, download, deletion
-- `/patients` - patient records, notes, scan history, export
-- `/users` - admin user management
-- `/notifications` - notification list, unread count, read state, deletion
-- `/settings` - system settings and system info
-
-## Scripts
-
-```bash
-npm run dev      # Start Vite development server
-npm run build    # Type-check and build frontend
-npm run preview  # Preview production frontend build
-```
-
-Backend tests:
-
-```bash
-cd backend
-python -m pytest
-```
-
-## GitHub Readiness Notes
-
-The repository should track source code, config templates, package manifests, model/static assets that are intentionally part of the project, and README files.
-
-The following should stay untracked:
-
-- `node_modules/`
-- `dist/`
-- `.venv/` and other virtual environments
-- `.env`, `.env.local`, `backend/.env`
-- Python cache files
-- pytest cache/temp files
-- backend runtime database files
-- generated scan media, report files, visualization JSON, and uploaded patient images
-- local Codex/tool scratch folders
-- non-README Markdown notes, because `.gitignore` is configured to ignore `*.md` except README files
-
-## Deployment Notes
-
-Frontend deployment can target any static host after:
-
-```bash
-npm run build
-```
-
-Backend deployment should run the FastAPI app with production environment variables, a strong JWT secret, proper CORS restrictions, and persistent storage for any runtime data that should survive restarts.
-
-No GitHub Actions workflows are currently required for this project.
+Before exposing the API, disable debug mode, replace the development credentials and signing secret, and restrict the [CORS configuration](backend/app/main.py) to trusted origins. Configure persistent storage for scans, generated reports, and application records.
 
 ## License
 
-This project is licensed under the MIT License. See `LICENSE` for details.
+NeuroScan AI is distributed under the [MIT License](LICENSE).
